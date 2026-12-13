@@ -1,4 +1,8 @@
-# Bricked No More
+<p align="center">
+  <img src="assets/logo.svg" alt="A brick with NO MORE spray painted on it" width="440">
+</p>
+
+<h1 align="center">Bricked No More</h1>
 
 **Local control for smart devices whose company or app is gone.**
 
