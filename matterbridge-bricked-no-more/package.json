@@ -1,0 +1,13 @@
+{
+  "name": "matterbridge-bricked-no-more",
+  "version": "0.1.0",
+  "description": "Bricked No More",
+  "author": "RandoTechNerd",
+  "homepage": "https://github.com/randotechnerd/bricked-no-more",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "scripts": {
+    "dev:link": "npm link matterbridge"
+  }
+}

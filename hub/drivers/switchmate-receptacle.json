@@ -1,0 +1,50 @@
+{
+  "id": "switchmate-receptacle",
+  "slug": "switchmate",
+  "name": "Switchmate Smart Outlet (DRSM004, \"Receptacle\")",
+  "maker": "Switchmate (company and app discontinued)",
+  "transport": "ble",
+  "match": {
+    "service_uuids": ["a22bd383-ebdd-49ac-b2e7-40eb55f5d0ab"],
+    "model": "Receptacle"
+  },
+  "channels": [
+    {
+      "key": "top",
+      "name": "Top outlet",
+      "kind": "plug",
+      "write": "a22b0090-ebdd-49ac-b2e7-40eb55f5d0ab",
+      "on": "01",
+      "off": "00",
+      "notify": "a22b0070-ebdd-49ac-b2e7-40eb55f5d0ab",
+      "notify_on": "01"
+    },
+    {
+      "key": "bottom",
+      "name": "Bottom outlet",
+      "kind": "plug",
+      "write": "a22b0095-ebdd-49ac-b2e7-40eb55f5d0ab",
+      "on": "01",
+      "off": "00",
+      "notify": "a22b0075-ebdd-49ac-b2e7-40eb55f5d0ab",
+      "notify_on": "01"
+    },
+    {
+      "key": "backlight",
+      "name": "Outlet light",
+      "kind": "light",
+      "write": "a22b0300-ebdd-49ac-b2e7-40eb55f5d0ab",
+      "on": "01",
+      "off": "00"
+    }
+  ],
+  "danger": [
+    { "char": "a22b0060-ebdd-49ac-b2e7-40eb55f5d0ab", "note": "Writing 01 restarts the outlet." }
+  ],
+  "notes": [
+    "The physical buttons toggle the top and bottom outlets and are reported on the notify characteristics.",
+    "The two USB-A charging ports are always on and cannot be switched.",
+    "a22b00c7 accepts 00/01 with no visible effect. a22b0010 is an uptime counter."
+  ],
+  "tested": "Firmware 1.29.38, hardware 3.0"
+}

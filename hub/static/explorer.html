@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorer - Bricked No More</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2230; --muted:#6b7280; --line:#e3e7ee; --accent:#2563eb; --good:#16a34a; --bad:#dc2626; --warnbg:#fef3c7; --warnink:#92400e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151b; --card:#1c2029; --ink:#e8ebf1; --muted:#9aa3b2; --line:#2a303b; --accent:#60a5fa; --warnbg:#3b2a0a; --warnink:#fcd34d; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:22px 16px 60px; }
+  a { color:var(--accent); }
+  h1 { font-size:22px; margin:6px 0 2px; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:26px 0 10px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-bottom:12px; }
+  .warn { background:var(--warnbg); color:var(--warnink); border-radius:12px; padding:10px 14px; font-size:14px; margin:14px 0; }
+  .btn { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:9px; padding:7px 13px; font:inherit; font-size:14px; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn.small { padding:4px 9px; font-size:13px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .svc h3 { font-size:14px; margin:0 0 4px; }
+  .svc .u { font-family:ui-monospace, Consolas, monospace; font-size:12px; color:var(--muted); }
+  .ch { border-top:1px solid var(--line); padding:10px 0; }
+  .ch .top { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  .mono { font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+  .props { font-size:12px; color:var(--muted); }
+  .val { font-family:ui-monospace, Consolas, monospace; font-size:13px; background:var(--bg); border-radius:6px; padding:1px 6px; overflow-wrap:anywhere; }
+  .acts { display:flex; gap:6px; align-items:center; margin-left:auto; }
+  input, select { font:inherit; font-size:14px; padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+  input.hex { width:86px; font-family:ui-monospace, Consolas, monospace; }
+  .result { margin-top:8px; font-size:13px; background:var(--bg); border-radius:10px; padding:8px 10px; }
+  .result .bad { color:var(--bad); font-weight:600; }
+  .ask { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .blocked { font-size:12px; color:var(--muted); }
+  .finding { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+  .finding:first-child { border-top:0; }
+  label { font-size:13px; color:var(--muted); display:block; margin:8px 0 3px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; }
+  .err { color:var(--bad); font-size:13px; min-height:18px; }
+  .ok { color:var(--good); }
+  pre { font-size:12px; overflow:auto; background:var(--bg); padding:10px; border-radius:10px; max-height:260px; }
+</style>
+</head>
+<body>
+<main>
+  <a href="/">&larr; Back to your devices</a>
+  <h1 id="title">Explore a device</h1>
+  <div class="sub" id="addr"></div>
+
+  <div class="warn">
+    <strong>How this works:</strong> Connect, then press <em>Try</em> on one setting at a time. The explorer writes a value,
+    waits, and puts the original back, then asks what you saw. Firmware-update and standard Bluetooth settings are blocked.
+    Some settings restart or reset a device, so test devices that control nothing risky (a lamp, not a heater), and
+    unplug anything you care about from the device first.
+  </div>
+
+  <button class="btn primary" id="connect">Connect</button>
+  <span class="err" id="err"></span>
+
+  <div id="info"></div>
+  <div id="services"></div>
+
+  <h2>What you found</h2>
+  <div class="card" id="findings"><div class="sub">Nothing yet. Try settings above and answer "what happened".</div></div>
+
+  <h2>Turn it into a driver</h2>
+  <div class="card">
+    <div class="grid">
+      <div><label for="dname">Device name</label><input id="dname" style="width:100%" placeholder="Acme Smart Plug (model)"></div>
+      <div><label for="dmaker">Maker</label><input id="dmaker" style="width:100%" placeholder="Acme (discontinued)"></div>
+    </div>
+    <p class="sub">Every finding marked as an on/off control becomes a switch. Settings that dropped the connection are saved as dangerous.</p>
+    <button class="btn primary" id="save">Save driver and add this device</button>
+    <button class="btn" id="download">Download driver file</button>
+    <div class="err" id="saveerr"></div>
+    <pre id="preview" hidden></pre>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const params = new URLSearchParams(location.search);
+const address = params.get("address") || "";
+const advName = params.get("name") || "";
+let dev = null;              // connect result
+const findings = new Map();  // char uuid -> finding
+const short = (u) => /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.test(u) ? u.slice(4, 8) : u.slice(0, 8);
+
+$("#addr").textContent = address + (advName ? "  (" + advName + ")" : "");
+if (advName) $("#title").textContent = "Explore " + advName;
+
+async function api(path, body) {
+  const r = await fetch(`/api/explore/${encodeURIComponent(address)}/${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function flip(hex) {
+  if (!hex) return "01";
+  if (/^0+$/.test(hex)) return "01" + "00".repeat(hex.length / 2 - 1);
+  if (/^01(00)*$/.test(hex)) return "00".repeat(hex.length / 2);
+  return hex;
+}
+
+$("#connect").addEventListener("click", async () => {
+  const b = $("#connect"); b.disabled = true; b.textContent = "Connecting..."; $("#err").textContent = "";
+  try {
+    dev = await api("connect");
+    renderDevice();
+    b.textContent = "Reconnect";
+    if (!$("#dname").value) $("#dname").value = [dev.info.manufacturer, dev.info.model].filter(Boolean).join(" ") || advName;
+    if (!$("#dmaker").value && dev.info.manufacturer) $("#dmaker").value = dev.info.manufacturer + " (discontinued)";
+  } catch (e) { $("#err").textContent = e.message; b.textContent = "Connect"; }
+  b.disabled = false;
+});
+
+function renderDevice() {
+  const i = dev.info;
+  $("#info").innerHTML = `<h2>Device</h2><div class="card">${
+    Object.entries(i).map(([k, v]) => `<div><span class="sub">${esc(k)}:</span> ${esc(v)}</div>`).join("") || '<span class="sub">No device information service.</span>'}</div>`;
+  $("#services").innerHTML = "<h2>Settings</h2>" + dev.services.map((s) => `
+    <div class="card svc">
+      <h3>${esc(s.description || "Unknown service")}</h3><div class="u">${esc(s.uuid)}</div>
+      ${s.blocked ? `<div class="blocked">Read only here: ${esc(s.blocked)}.</div>` : ""}
+      ${s.characteristics.map((c) => charRow(c)).join("")}
+    </div>`).join("");
+}
+
+function charRow(c) {
+  const writable = (c.props.includes("write") || c.props.includes("write-without-response")) && !c.blocked;
+  return `<div class="ch" id="ch-${esc(c.uuid)}">
+    <div class="top">
+      <span class="mono">${esc(short(c.uuid))}</span>
+      <span class="props">${esc(c.props.join(", "))}${c.listening ? ", listening" : ""}</span>
+      ${c.hex != null ? `<span class="val">${esc(c.hex || "(empty)")}${c.text ? " &ldquo;" + esc(c.text) + "&rdquo;" : ""}</span>` : ""}
+      <span class="acts">
+        ${writable ? `<input class="hex" value="${esc(flip(c.hex))}" aria-label="value to try">
+          <select aria-label="seconds"><option>4</option><option selected>8</option><option>15</option></select>
+          <button class="btn small primary" data-try="${esc(c.uuid)}">Try</button>` : ""}
+        ${c.blocked && (c.props.includes("write")) ? '<span class="blocked">blocked</span>' : ""}
+      </span>
+    </div>
+    <div class="out"></div>
+  </div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-try]");
+  if (t) {
+    const row = t.closest(".ch"), out = row.querySelector(".out");
+    const hex = row.querySelector("input.hex").value.trim().toLowerCase();
+    const secs = Number(row.querySelector("select").value);
+    if (!/^([0-9a-f]{2})+$/.test(hex)) { out.innerHTML = '<div class="result bad">Enter hex bytes, like 01 or 0a1b.</div>'; return; }
+    t.disabled = true; out.innerHTML = `<div class="result">Written. Watch the device for ${secs} seconds...</div>`;
+    try {
+      const r = await api("try", { char: t.dataset.try, hex, seconds: secs });
+      out.innerHTML = resultHtml(r);
+      out.dataset.result = JSON.stringify(r);
+      if (r.disconnected) {
+        record(r, { what: "Dropped the connection (likely a restart or reset)", control: false, danger: true });
+        $("#connect").textContent = "Reconnect";
+      }
+    } catch (err) { out.innerHTML = `<div class="result bad">${esc(err.message)}</div>`; }
+    t.disabled = false;
+    return;
+  }
+  const a = e.target.closest("[data-answer]");
+  if (a) {
+    const out = a.closest(".out"), r = JSON.parse(out.dataset.result);
+    if (a.dataset.answer === "nothing") record(r, { what: "Nothing visible", control: false });
+    else {
+      const what = out.querySelector("input.what").value.trim() || "Something changed";
+      record(r, { what, control: true, kind: out.querySelector("select.kind").value, name: what,
+        dir: out.querySelector("select.dir").value });
+    }
+    out.querySelector(".ask").innerHTML = '<span class="ok">Saved to findings.</span>';
+  }
+});
+
+function resultHtml(r) {
+  const notes = r.notifications.length
+    ? r.notifications.map((n) => `${esc(short(n.char))} sent ${esc(n.hex)}`).join("<br>") : "none";
+  return `<div class="result">
+    ${r.warning ? `<div class="bad">${esc(r.warning)}</div>` : ""}
+    Was <span class="val">${esc(r.original ?? "unreadable")}</span>, wrote <span class="val">${esc(r.written)}</span>,
+    read back <span class="val">${esc(r.readback ?? "-")}</span>,
+    ${r.disconnected ? "could not restore (device disconnected)" : r.restored != null ? `restored to <span class="val">${esc(r.restored)}</span>` : "no original to restore"}.
+    <br>Notifications: ${notes}
+    ${r.disconnected ? "" : `<div class="ask">What happened on the device?
+      <button class="btn small" data-answer="nothing">Nothing</button>
+      <input class="what" placeholder="what it controls, e.g. top outlet" style="min-width:200px">
+      <select class="kind" aria-label="kind"><option value="plug">plug</option><option value="light">light</option><option value="switch">switch</option></select>
+      <select class="dir" aria-label="direction"><option value="on" ${/^0+$/.test(r.written) ? "" : "selected"}>it turned ON</option><option value="off" ${/^0+$/.test(r.written) ? "selected" : ""}>it turned OFF</option></select>
+      <button class="btn small primary" data-answer="changed">It changed this</button></div>`}
+  </div>`;
+}
+
+function record(r, f) {
+  // a notification from another characteristic during the test is probably this control's status
+  const n = r.notifications.find((x) => x.char !== r.char);
+  const turnedOff = f.dir === "off";
+  const on = turnedOff ? r.original : r.written, off = turnedOff ? r.written : r.original;
+  // the notification describes the state we wrote; for an "off" test, assume "on" is reported like the on value
+  const notify_on = n ? (turnedOff ? (on || "01") : n.hex).slice(0, 2) : null;
+  findings.set(r.char, { char: r.char, on, off, notify: n?.char, notify_on, ...f });
+  renderFindings();
+}
+
+function renderFindings() {
+  const box = $("#findings");
+  if (!findings.size) return;
+  box.innerHTML = [...findings.values()].map((f) => `
+    <div class="finding"><span class="mono">${esc(short(f.char))}</span>
+      ${f.control ? `<input value="${esc(f.name)}" data-name="${esc(f.char)}" aria-label="control name"> <span class="sub">${esc(f.kind)}, on ${esc(f.on)} / off ${esc(f.off)}${f.notify ? ", status on " + esc(short(f.notify)) : ""}</span>`
+        : `<span class="${f.danger ? "bad" : "sub"}">${esc(f.what)}</span>`}
+      <button class="btn small" data-forget="${esc(f.char)}">Forget</button></div>`).join("");
+}
+
+$("#findings").addEventListener("input", (e) => { const f = findings.get(e.target.dataset.name); if (f) f.name = e.target.value; });
+$("#findings").addEventListener("click", (e) => {
+  const k = e.target.dataset.forget; if (k) { findings.delete(k); renderFindings(); if (!findings.size) $("#findings").innerHTML = '<div class="sub">Nothing yet.</div>'; }
+});
+
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "device";
+
+function buildDriver() {
+  const name = $("#dname").value.trim() || advName || "Unknown device";
+  const controls = [...findings.values()].filter((f) => f.control);
+  if (!controls.length) throw new Error("Mark at least one setting as \"It changed this\" first.");
+  const used = new Set();
+  return {
+    id: slug(name), slug: slug(name).split("-").slice(0, 2).join("-"), name,
+    maker: $("#dmaker").value.trim() || "Unknown",
+    transport: "ble",
+    match: { service_uuids: dev?.custom_services || [], ...(dev?.info.model ? { model: dev.info.model } : {}) },
+    channels: controls.map((f) => {
+      let key = slug(f.name).slice(0, 20); while (used.has(key)) key += "-2"; used.add(key);
+      return { key, name: f.name, kind: f.kind, write: f.char, on: f.on || "01", off: f.off || "00",
+        ...(f.notify ? { notify: f.notify, notify_on: f.notify_on } : {}) };
+    }),
+    danger: [...findings.values()].filter((f) => f.danger).map((f) => ({ char: f.char, note: f.what })),
+    notes: [...findings.values()].filter((f) => !f.control && !f.danger).map((f) => `${f.char}: ${f.what}`),
+    tested: [dev?.info.firmware && "Firmware " + dev.info.firmware, dev?.info.hardware && "hardware " + dev.info.hardware].filter(Boolean).join(", "),
+  };
+}
+
+$("#download").addEventListener("click", () => {
+  try {
+    const d = buildDriver(), blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: d.id + ".json" });
+    a.click(); $("#preview").hidden = false; $("#preview").textContent = JSON.stringify(d, null, 2);
+  } catch (e) { $("#saveerr").textContent = e.message; }
+});
+
+$("#save").addEventListener("click", async () => {
+  $("#saveerr").textContent = "";
+  try {
+    if (!dev) throw new Error("Connect first.");
+    const d = buildDriver();
+    let r = await fetch("/api/drivers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+    let j = await r.json(); if (!r.ok) throw new Error(j.error);
+    await api("close");
+    r = await fetch("/api/devices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, driver: d.id }) });
+    j = await r.json(); if (!r.ok) throw new Error(j.error);
+    location.href = "/";
+  } catch (e) { $("#saveerr").textContent = e.message; }
+});
+
+window.addEventListener("pagehide", () => navigator.sendBeacon(`/api/explore/${encodeURIComponent(address)}/close`));
+</script>
+</body>
+</html>

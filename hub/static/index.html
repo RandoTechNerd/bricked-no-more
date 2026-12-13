@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bricked No More</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2230; --muted:#6b7280; --on:#16a34a; --off:#cbd2dc; --line:#e3e7ee; --accent:#2563eb; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151b; --card:#1c2029; --ink:#e8ebf1; --muted:#9aa3b2; --off:#3a4150; --line:#2a303b; --accent:#60a5fa; --warn:#f59e0b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:560px; margin:0 auto; padding:22px 16px 48px; }
+  h1 { font-size:24px; margin:0; }
+  .sub { color:var(--muted); font-size:14px; margin:2px 0 22px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:26px 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:6px 14px; margin-bottom:12px; }
+  .head { display:flex; justify-content:space-between; align-items:center; padding:10px 0 8px; border-bottom:1px solid var(--line); gap:10px; }
+  .head strong { font-size:17px; }
+  .head .meta { font-size:12px; color:var(--muted); }
+  .status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#d97706; flex:none; }
+  .dot.ok { background:var(--on); }
+  .row { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .row span { font-size:13px; color:var(--muted); display:block; }
+  button.sw { width:60px; height:34px; border-radius:17px; border:0; background:var(--off); position:relative; cursor:pointer; flex:none; transition:background .15s; }
+  button.sw::after { content:""; position:absolute; top:4px; left:4px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:left .15s; }
+  button.sw[aria-checked="true"] { background:var(--on); }
+  button.sw[aria-checked="true"]::after { left:30px; }
+  button.sw:disabled { opacity:.45; cursor:default; }
+  .btn { white-space:nowrap; text-decoration:none; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:8px 14px; font:inherit; font-size:14px; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn.small { padding:5px 10px; font-size:13px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .link { background:none; border:0; color:var(--muted); font-size:12px; cursor:pointer; padding:0; text-decoration:underline; }
+  .empty { color:var(--muted); font-size:14px; padding:14px 0; }
+  .scanrow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .scanrow:last-child { border-bottom:0; }
+  .scanrow .nm { font-weight:600; font-size:15px; overflow-wrap:anywhere; }
+  .scanrow .ad { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+  .tag { display:inline-block; font-size:11px; padding:2px 7px; border-radius:999px; background:var(--line); color:var(--muted); margin-top:3px; }
+  .tag.known { background:#dcfce7; color:#166534; }
+  .err { color:#dc2626; font-size:13px; min-height:18px; margin-top:8px; }
+  footer { margin-top:30px; font-size:12px; color:var(--muted); text-align:center; }
+  footer a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bricked No More</h1>
+  <p class="sub">Local control for smart devices whose company or app is gone.</p>
+
+  <h2>Your devices</h2>
+  <div id="devices"><div class="empty">No devices yet. Use Find devices below.</div></div>
+  <div class="err" id="err"></div>
+
+  <h2>Find devices</h2>
+  <div class="card">
+    <div class="row" style="border:0">
+      <div><strong>Scan for Bluetooth devices</strong><span>Takes about 8 seconds. Supported devices are listed first.</span></div>
+      <button class="btn primary" id="scan">Scan</button>
+    </div>
+  </div>
+  <div class="card" id="results" hidden></div>
+
+  <footer>Bricked No More by <a href="https://github.com/randotechnerd/bricked-no-more">RandoTechNerd</a>. Not affiliated with any device maker.</footer>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const devices = new Map();
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderDevices() {
+  const box = $("#devices");
+  if (!devices.size) { box.innerHTML = '<div class="empty">No devices yet. Use Find devices below.</div>'; return; }
+  box.innerHTML = [...devices.values()].map((d) => `
+    <div class="card" data-id="${esc(d.id)}">
+      <div class="head">
+        <div><strong>${esc(d.name)}</strong><div class="meta">${esc(d.driver_name)}</div></div>
+        <div class="status"><span class="dot ${d.connected ? "ok" : ""}"></span>${d.connected ? "Connected" : esc(d.error ? "Reconnecting" : "Connecting")}</div>
+      </div>
+      ${d.channels.map((c) => `
+        <div class="row"><div>${esc(c.name)}<span>${c.on == null ? "Unknown" : c.on ? "On" : "Off"}</span></div>
+          <button class="sw" role="switch" aria-label="${esc(c.name)}" aria-checked="${c.on ? "true" : "false"}"
+            data-dev="${esc(d.id)}" data-ch="${esc(c.key)}" ${d.connected ? "" : "disabled"}></button></div>`).join("")}
+      <div class="row"><span>${esc(d.address)}</span><button class="link" data-remove="${esc(d.id)}">Remove</button></div>
+    </div>`).join("");
+}
+
+document.addEventListener("click", async (e) => {
+  const sw = e.target.closest("button.sw");
+  if (sw) {
+    sw.disabled = true; $("#err").textContent = "";
+    const r = await fetch(`/api/devices/${sw.dataset.dev}/${sw.dataset.ch}/toggle`, { method: "POST" });
+    const s = await r.json();
+    if (!r.ok) $("#err").textContent = s.error || "Command failed";
+    if (s.id) { devices.set(s.id, s); renderDevices(); }
+    return;
+  }
+  const rm = e.target.closest("[data-remove]");
+  if (rm && confirm("Remove this device from the hub? You can add it again with a scan.")) {
+    await fetch(`/api/devices/${rm.dataset.remove}`, { method: "DELETE" });
+    devices.delete(rm.dataset.remove); renderDevices();
+    return;
+  }
+  const add = e.target.closest("[data-add]");
+  if (add) {
+    add.disabled = true;
+    const r = await fetch("/api/devices", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address: add.dataset.add, driver: add.dataset.driver }) });
+    const s = await r.json();
+    if (!r.ok) { $("#err").textContent = s.error; add.disabled = false; return; }
+    devices.set(s.id, s); renderDevices(); add.textContent = "Added";
+  }
+});
+
+$("#scan").addEventListener("click", async () => {
+  const b = $("#scan"); b.disabled = true; b.textContent = "Scanning...";
+  const box = $("#results"); box.hidden = false; box.innerHTML = '<div class="empty">Listening for Bluetooth devices...</div>';
+  try {
+    const rows = await (await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+    const shown = rows.filter((r) => r.driver || r.rssi >= -85).slice(0, 40);
+    box.innerHTML = shown.length ? shown.map((r) => `
+      <div class="scanrow">
+        <div><div class="nm">${esc(r.driver_name || r.name || "Unnamed device")}</div>
+          <div class="ad">${esc(r.address)} &middot; signal ${r.rssi} dBm</div>
+          <span class="tag ${r.driver ? "known" : ""}">${r.driver ? "Supported" : "Unknown"}</span></div>
+        ${r.added_as ? '<span class="tag">Added</span>'
+          : r.driver ? `<button class="btn small primary" data-add="${esc(r.address)}" data-driver="${esc(r.driver)}">Add</button>`
+          : `<a class="btn small" href="/explorer.html?address=${encodeURIComponent(r.address)}&name=${encodeURIComponent(r.name || "")}">Explore</a>`}
+      </div>`).join("") : '<div class="empty">Nothing nearby. Make sure the device is powered.</div>';
+  } catch { box.innerHTML = '<div class="empty">Scan failed. Is Bluetooth on?</div>'; }
+  b.disabled = false; b.textContent = "Scan again";
+});
+
+const es = new EventSource("/api/events");
+es.onmessage = (e) => {
+  const s = JSON.parse(e.data);
+  if (s.removed) devices.delete(s.id); else devices.set(s.id, s);
+  renderDevices();
+};
+fetch("/api/devices").then((r) => r.json()).then((list) => { list.forEach((d) => devices.set(d.id, d)); renderDevices(); });
+</script>
+</body>
+</html>

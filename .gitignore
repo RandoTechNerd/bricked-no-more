@@ -1,0 +1,6 @@
+# your devices, your own drivers and settings stay on your PC
+hub/data/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
