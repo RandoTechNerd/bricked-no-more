@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Source for assets/social-preview.png (1280x640). Render:
+     chrome --headless --hide-scrollbars --window-size=1280,640 --screenshot=social-preview.png social.html -->
+<style>
+  html, body { margin:0; width:1280px; height:640px; overflow:hidden; }
+  body {
+    background-color:#16181d;
+    /* staggered brick wall: mortar lines every 64px, joints offset by half a brick on alternate rows */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='128'%3E%3Cg fill='none' stroke='%23262930' stroke-width='4'%3E%3Cpath d='M0 2H160M0 66H160M2 0V64M82 64V128'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 160px 128px;
+    font-family: "Segoe UI", system-ui, sans-serif; color:#f3f4f6;
+    display:flex; align-items:center;
+  }
+  .glow { position:absolute; inset:0; background: radial-gradient(ellipse at 30% 50%, rgba(255,243,92,.10), transparent 55%),
+          linear-gradient(90deg, rgba(22,24,29,.15), rgba(22,24,29,.85) 55%); }
+  .wrap { position:relative; display:flex; align-items:center; gap:28px; padding:0 64px 0 40px; width:100%; box-sizing:border-box; }
+  img { width:600px; flex:none; filter: drop-shadow(0 18px 30px rgba(0,0,0,.55)); }
+  .text { flex:1; min-width:0; }
+  h1 { font-family:"Segoe UI Black", "Arial Black", sans-serif; font-weight:900; font-size:76px; line-height:.98; margin:0 0 22px; letter-spacing:-1px; }
+  h1 span { color:#fff35c; }
+  p { font-size:29px; line-height:1.3; margin:0 0 26px; color:#d6d9df; }
+  .pills { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:30px; }
+  .pill { font-size:19px; padding:7px 15px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); color:#e5e7eb; }
+  .url { font-size:20px; color:#9aa3b2; font-family: Consolas, ui-monospace, monospace; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="wrap">
+    <img src="logo.svg" alt="">
+    <div class="text" id="text">
+      <h1>Bricked<br><span>No More</span></h1>
+      <p>Local control for smart devices whose company or app is gone.</p>
+      <div class="pills"><span class="pill">Bluetooth hub</span><span class="pill">Guided explorer</span><span class="pill">Google Home via Matter</span></div>
+      <div class="url">github.com/RandoTechNerd/bricked-no-more</div>
+    </div>
+  </div>
+</body>
+</html>
